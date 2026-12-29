@@ -14,19 +14,19 @@
 		<!-- /wp:heading -->
 
 		<!-- wp:paragraph {"className":"tufte-projects-intro","textColor":"secondary"} -->
-		<p class="tufte-projects-intro has-secondary-color has-text-color">Blocks, plugins, and themes, each one narrow in scope and released when there is something worth releasing. Source is public; support happens in the open.</p>
+		<p class="tufte-projects-intro has-secondary-color has-text-color">Themes, plugins, and apps, each one narrow in scope and released when there is something worth releasing.</p>
 		<!-- /wp:paragraph -->
 	</div>
 	<!-- /wp:group -->
 
-	<!-- wp:query {"queryId":10,"query":{"perPage":50,"pages":0,"offset":0,"postType":"project","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":false},"align":"wide"} -->
-	<div class="wp-block-query alignwide">
+	<!-- wp:query {"queryId":10,"query":{"postType":"project","inherit":true},"align":"wide","className":"tufte-project-query"} -->
+	<div class="wp-block-query alignwide tufte-project-query">
 		<!-- wp:post-template {"className":"tufte-project-grid","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"grid","minimumColumnWidth":"320px"}} -->
 
 			<!-- wp:group {"tagName":"article","className":"tufte-project-card","style":{"border":{"width":"1px","color":"var:preset|color|border","radius":"4px"},"spacing":{"blockGap":"0"}},"layout":{"type":"flex","orientation":"vertical","justifyContent":"stretch"}} -->
 			<article class="wp-block-group tufte-project-card has-border-color" style="border-color:var(--wp--preset--color--border);border-width:1px;border-radius:4px">
 
-				<!-- wp:post-featured-image {"isLink":true,"aspectRatio":"1544/500","scale":"cover","className":"tufte-project-banner"} /-->
+				<!-- wp:post-featured-image {"isLink":true,"className":"tufte-project-banner"} /-->
 
 				<!-- wp:group {"className":"tufte-project-body","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","right":"var:preset|spacing|50","bottom":"var:preset|spacing|50","left":"var:preset|spacing|50"},"blockGap":"var:preset|spacing|30"}},"layout":{"type":"flex","orientation":"vertical","justifyContent":"stretch"}} -->
 				<div class="wp-block-group tufte-project-body" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--50)">
@@ -56,6 +56,12 @@
 			<!-- /wp:group -->
 
 		<!-- /wp:post-template -->
+
+		<!-- wp:query-pagination {"layout":{"type":"flex","justifyContent":"space-between"}} -->
+			<!-- wp:query-pagination-previous /-->
+			<!-- wp:query-pagination-numbers /-->
+			<!-- wp:query-pagination-next /-->
+		<!-- /wp:query-pagination -->
 
 		<!-- wp:query-no-results -->
 			<!-- wp:paragraph {"textColor":"secondary"} -->
