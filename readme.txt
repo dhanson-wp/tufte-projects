@@ -3,7 +3,7 @@ Contributors: dhanson
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,9 @@ Save the project, check the synced values, and clear any overrides you'd like Gi
 Leave the header field blank to keep reading the version from the default branch.
 
 == Changelog ==
+
+= 0.2.1 =
+* If GitHub returns a 403 or 429 from its API, Tufte Projects checks the public release page and the ZIP. If it can't verify both, your previous download stays put.
 
 = 0.2.0 =
 * You can now follow a project's latest GitHub release. The version, release date, and download stay together, even if you publish the tag before you upload the ZIP.

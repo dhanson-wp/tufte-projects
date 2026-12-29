@@ -37,6 +37,87 @@ function tufte_projects_release_zip( array $assets, string $base, string $repo, 
 }
 
 /**
+ * A shared host may get a 403 or 429 from the unauthenticated API.
+ * The public latest URL redirects to the release GitHub marks as latest.
+ * Require that exact repository, its Latest link, and one unambiguous date.
+ *
+ * @param string $path Validated owner/repository.
+ * @return array|WP_Error
+ */
+function tufte_projects_latest_release_page( string $path ) {
+	$base     = "https://github.com/$path/releases";
+	$response = wp_remote_get(
+		"$base/latest",
+		array(
+			'timeout'    => 10,
+			'user-agent' => tufte_projects_user_agent(),
+		)
+	);
+	if ( is_wp_error( $response ) ) {
+		return $response;
+	}
+
+	$http = $response['http_response'] ?? null;
+	$url  = is_callable( array( $http, 'get_response_object' ) ) ? $http->get_response_object()->url : '';
+	if ( 200 !== wp_remote_retrieve_response_code( $response ) || ! is_string( $url ) || ! str_starts_with( $url, "$base/tag/" ) ) {
+		return new WP_Error( 'tufte_release_redirect', __( 'GitHub did not return a public release for this repository.', 'tufte-projects' ) );
+	}
+
+	$html   = new WP_HTML_Tag_Processor( wp_remote_retrieve_body( $response ) );
+	$latest = false;
+	$dates  = array();
+	while ( $html->next_tag() ) {
+		if ( 'A' === $html->get_tag() && "/$path/releases/latest" === $html->get_attribute( 'href' ) ) {
+			$latest = true;
+		}
+		if ( 'RELATIVE-TIME' === $html->get_tag() ) {
+			$dates[] = $html->get_attribute( 'datetime' );
+		}
+	}
+	if ( ! $latest || 1 !== count( $dates ) ) {
+		return new WP_Error( 'tufte_release_page', __( 'Could not verify the latest release date on GitHub.', 'tufte-projects' ) );
+	}
+	return array(
+		'tag_name'     => substr( $url, strlen( "$base/tag/" ) ),
+		'published_at' => $dates[0],
+	);
+}
+
+/**
+ * Verify an actual download without fetching the package. Keep the permanent
+ * GitHub URL, never the temporary storage URL GitHub redirects to.
+ *
+ * @param string $base    Release-specific download URL.
+ * @param string $repo    Repository name.
+ * @param string $version Version without a leading v.
+ * @return array|null
+ */
+function tufte_projects_public_release_zip( string $base, string $repo, string $version ): ?array {
+	foreach ( array( "$repo-$version.zip", "$repo.zip" ) as $filename ) {
+		$response = wp_safe_remote_head(
+			$base . $filename,
+			array(
+				'timeout'     => 10,
+				'redirection' => 3,
+				'user-agent'  => tufte_projects_user_agent(),
+			)
+		);
+		$code = wp_remote_retrieve_response_code( $response );
+		if ( 404 === $code ) {
+			continue;
+		}
+		$type = wp_remote_retrieve_header( $response, 'content-type' );
+		if ( 200 === $code && (int) wp_remote_retrieve_header( $response, 'content-length' ) > 0
+			&& in_array( $type, array( 'application/zip', 'application/octet-stream', 'application/x-zip-compressed' ), true )
+		) {
+			return array( 'browser_download_url' => $base . $filename );
+		}
+		break;
+	}
+	return null;
+}
+
+/**
  * Take the version, requirements, date and ZIP from one stable release.
  * Returning an error keeps the last complete release during an upload or
  * outage. A release without an installable package isn't ready to publish.
@@ -56,27 +137,37 @@ function tufte_projects_fetch_tagged_release( string $owner, string $repo, strin
 
 	$path = "$owner/$repo";
 	$body = tufte_projects_http_get( "https://api.github.com/repos/$path/releases/latest", array( 'Accept' => 'application/vnd.github+json' ) );
-	if ( is_wp_error( $body ) ) {
+	$use_page = is_wp_error( $body ) && in_array( $body->get_error_code(), array( 'tufte_http_403', 'tufte_http_429' ), true );
+	if ( $use_page ) {
+		$release = tufte_projects_latest_release_page( $path );
+		if ( is_wp_error( $release ) ) {
+			return $release;
+		}
+	} elseif ( is_wp_error( $body ) ) {
 		return $body;
+	} else {
+		$release = json_decode( $body, true );
+		if ( false !== ( $release['draft'] ?? null ) || false !== ( $release['prerelease'] ?? null ) || ! is_array( $release['assets'] ?? null ) ) {
+			return new WP_Error( 'tufte_release_unpublished', __( 'GitHub did not return a published release.', 'tufte-projects' ) );
+		}
 	}
 
-	$release = json_decode( $body, true );
 	$tag     = $release['tag_name'] ?? null;
 	$date    = $release['published_at'] ?? null;
 	$format  = 'Y-m-d\TH:i:s\Z';
 	$time    = is_string( $date ) && preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $date )
 		? DateTimeImmutable::createFromFormat( $format, $date, new DateTimeZone( 'UTC' ) )
 		: false;
-	if ( false !== ( $release['draft'] ?? null ) || false !== ( $release['prerelease'] ?? null )
-		|| ! is_string( $tag ) || ! preg_match( '/^v?(\d+(?:\.\d+)*)$/D', $tag, $matches )
-		|| ! $time || $time->format( $format ) !== $date || ! is_array( $release['assets'] ?? null )
+	if ( ! is_string( $tag ) || ! preg_match( '/^v?(\d+(?:\.\d+)*)$/D', $tag, $matches )
+		|| ! $time || $time->format( $format ) !== $date
 	) {
 		return new WP_Error( 'tufte_release_invalid', __( 'GitHub did not return a published release with a numeric version.', 'tufte-projects' ) );
 	}
 
 	$url     = "https://github.com/$path";
 	$version = $matches[1];
-	$zip     = tufte_projects_release_zip( $release['assets'], "$url/releases/download/$tag/", $repo, $version );
+	$base    = "$url/releases/download/$tag/";
+	$zip     = $use_page ? tufte_projects_public_release_zip( $base, $repo, $version ) : tufte_projects_release_zip( $release['assets'], $base, $repo, $version );
 	if ( null === $zip ) {
 		/* translators: 1: Versioned ZIP filename. 2: Stable ZIP filename. */
 		return new WP_Error( 'tufte_release_zip', sprintf( __( 'The release needs an uploaded %1$s or %2$s.', 'tufte-projects' ), "$repo-$version.zip", "$repo.zip" ) );
