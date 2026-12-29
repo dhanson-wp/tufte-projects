@@ -4,8 +4,8 @@
  *
  * Reads the repository (default branch, license), the WordPress file header
  * on the default branch (version and requirements), and the latest release
- * (date and download asset). Version always comes from the header, never
- * the release tag: releases lag behind the code on Derek's repos.
+ * (date and download asset). Projects with a release header read that file
+ * from the latest stable tag and require a matching installable ZIP.
  *
  * @package Tufte_Projects
  * @since 1.5.0
@@ -65,7 +65,9 @@ function tufte_projects_http_get( string $url, array $headers = array() ) {
 /**
  * Fetch everything the GitHub adapter needs and map it.
  *
- * Up to four requests: repo, raw style.css, raw {repo}.php (only when
+ * With a release header, fetch only the published release and tagged file.
+ * For projects tracking the default branch, make up to four requests:
+ * repo, raw style.css, raw {repo}.php (only when
  * style.css is not a theme header), releases/latest. A missing release is
  * not an error; a missing repo or header is.
  *
@@ -73,11 +75,12 @@ function tufte_projects_http_get( string $url, array $headers = array() ) {
  * limit, a 5xx, a timeout) keeps the release fields from $previous, so a bad
  * sync never blanks a good release date or download link.
  *
- * @param string     $url      Repository URL.
- * @param array|null $previous Cached GitHub values from the last good sync.
+ * @param string     $url            Repository URL.
+ * @param array|null $previous       Cached GitHub values from the last good sync.
+ * @param string     $release_header Optional root filename for tagged releases.
  * @return array|WP_Error
  */
-function tufte_projects_fetch_github( string $url, ?array $previous = null ) {
+function tufte_projects_fetch_github( string $url, ?array $previous = null, string $release_header = '' ) {
 	$parsed = tufte_projects_parse_github_url( $url );
 	if ( null === $parsed ) {
 		return new WP_Error( 'tufte_github_url', sprintf( 'Not a GitHub repository URL: %s', $url ) );
@@ -85,6 +88,10 @@ function tufte_projects_fetch_github( string $url, ?array $previous = null ) {
 	list( $owner, $repo ) = $parsed;
 	$api                  = 'https://api.github.com/repos/' . rawurlencode( $owner ) . '/' . rawurlencode( $repo );
 	$accept               = array( 'Accept' => 'application/vnd.github+json' );
+
+	if ( '' !== $release_header ) {
+		return tufte_projects_fetch_tagged_release( $owner, $repo, $release_header );
+	}
 
 	$repo_body = tufte_projects_http_get( $api, $accept );
 	if ( is_wp_error( $repo_body ) ) {

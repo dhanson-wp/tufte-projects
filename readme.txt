@@ -3,7 +3,7 @@ Contributors: dhanson
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.1.1
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,7 +29,20 @@ It was built for the Tufte Blocks theme and works with any block theme.
 
 To sync from the command line, run `wp tufte-projects sync [<id>]`.
 
+== GitHub releases ==
+
+If you'd like a project to follow published releases, enter its GitHub repository URL and fill in "GitHub release header file" under Project details. Use `style.css` for a theme or the main PHP filename for a plugin. The file needs to be in the root of the repository.
+
+For example, a plugin in the `pressshot-plugin` repository can have its header in `pressshot.php`. For tag `v1.1.7` or `1.1.7`, that file needs a Version of `1.1.7`. Attach `pressshot-plugin-1.1.7.zip` or `pressshot-plugin.zip` to the release. If you upload both, the versioned ZIP wins.
+
+Save the project, check the synced values, and clear any overrides you'd like GitHub to supply. Manual values and WordPress.org still take precedence. If a new release is missing its ZIP or the versions don't match, the project keeps its last good release. You can check the error and try "Refresh now" in the sidebar.
+
+Leave the header field blank to keep reading the version from the default branch.
+
 == Changelog ==
+
+= 0.2.0 =
+* You can now follow a project's latest GitHub release. The version, release date, and download stay together, even if you publish the tag before you upload the ZIP.
 
 = 0.1.1 =
 * A sync won't wipe a project's release date and download link anymore when GitHub rate-limits, times out, or errors on the latest release. It'll keep the last good values, and only a real "no releases" answer clears them.
