@@ -154,7 +154,7 @@ function tufte_projects_prepare_release_source( $post, WP_REST_Request $request 
 add_filter( 'rest_pre_insert_project', 'tufte_projects_prepare_release_source', 10, 2 );
 
 /**
- * Sync every published project. Cron callback.
+ * Refresh published projects and drafts explicitly tracking a release.
  *
  * @return void
  */
@@ -168,7 +168,24 @@ function tufte_projects_sync_all(): void {
 			'no_found_rows'  => true,
 		)
 	);
-	foreach ( $ids as $id ) {
+	// Opted-in drafts need a current preview without syncing unrelated drafts.
+	$drafts = get_posts(
+		array(
+			'post_type'      => 'project',
+			'post_status'    => 'draft',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_query'     => array(
+				array(
+					'key'     => tufte_projects_meta_key( 'release_header' ),
+					'value'   => '',
+					'compare' => '!=',
+				),
+			),
+		)
+	);
+	foreach ( array_merge( $ids, $drafts ) as $id ) {
 		tufte_projects_sync( (int) $id );
 	}
 }

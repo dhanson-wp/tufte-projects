@@ -12,17 +12,36 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Pick only a complete ZIP uploaded to this release. Prefer a versioned
- * filename over a stable one, regardless of the order of the assets.
+ * Try the original repository filenames first. A plugin may ship under
+ * its main PHP filename instead. Themes never get a generic style.zip.
  *
- * @param array  $assets  Release assets.
- * @param string $base    Repository URL followed by /releases/download/{tag}/.
  * @param string $repo    Repository name.
  * @param string $version Version without a leading v.
+ * @param string $header  Validated WordPress header filename.
+ * @return string[]
+ */
+function tufte_projects_release_filenames( string $repo, string $version, string $header ): array {
+	$names = array( "$repo-$version.zip", "$repo.zip" );
+	if ( str_ends_with( strtolower( $header ), '.php' ) ) {
+		$slug = substr( $header, 0, -4 );
+		if ( $slug !== $repo ) {
+			$names[] = "$slug-$version.zip";
+			$names[] = "$slug.zip";
+		}
+	}
+	return array_values( array_unique( $names ) );
+}
+
+/**
+ * Pick only a complete ZIP uploaded to this release, in filename order.
+ *
+ * @param array    $assets Release assets.
+ * @param string   $base   Repository URL followed by /releases/download/{tag}/.
+ * @param string[] $names  Allowed ZIP filenames in preference order.
  * @return array|null
  */
-function tufte_projects_release_zip( array $assets, string $base, string $repo, string $version ): ?array {
-	foreach ( array( "$repo-$version.zip", "$repo.zip" ) as $filename ) {
+function tufte_projects_release_zip( array $assets, string $base, array $names ): ?array {
+	foreach ( $names as $filename ) {
 		foreach ( $assets as $asset ) {
 			if ( $filename === ( $asset['name'] ?? null )
 				&& 'uploaded' === ( $asset['state'] ?? null )
@@ -87,13 +106,12 @@ function tufte_projects_latest_release_page( string $path ) {
  * Verify an actual download without fetching the package. Keep the permanent
  * GitHub URL, never the temporary storage URL GitHub redirects to.
  *
- * @param string $base    Release-specific download URL.
- * @param string $repo    Repository name.
- * @param string $version Version without a leading v.
+ * @param string   $base  Release-specific download URL.
+ * @param string[] $names Allowed ZIP filenames in preference order.
  * @return array|null
  */
-function tufte_projects_public_release_zip( string $base, string $repo, string $version ): ?array {
-	foreach ( array( "$repo-$version.zip", "$repo.zip" ) as $filename ) {
+function tufte_projects_public_release_zip( string $base, array $names ): ?array {
+	foreach ( $names as $filename ) {
 		$response = wp_safe_remote_head(
 			$base . $filename,
 			array(
@@ -167,10 +185,11 @@ function tufte_projects_fetch_tagged_release( string $owner, string $repo, strin
 	$url     = "https://github.com/$path";
 	$version = $matches[1];
 	$base    = "$url/releases/download/$tag/";
-	$zip     = $use_page ? tufte_projects_public_release_zip( $base, $repo, $version ) : tufte_projects_release_zip( $release['assets'], $base, $repo, $version );
+	$names   = tufte_projects_release_filenames( $repo, $version, $filename );
+	$zip     = $use_page ? tufte_projects_public_release_zip( $base, $names ) : tufte_projects_release_zip( $release['assets'], $base, $names );
 	if ( null === $zip ) {
-		/* translators: 1: Versioned ZIP filename. 2: Stable ZIP filename. */
-		return new WP_Error( 'tufte_release_zip', sprintf( __( 'The release needs an uploaded %1$s or %2$s.', 'tufte-projects' ), "$repo-$version.zip", "$repo.zip" ) );
+		/* translators: %s: Comma-separated list of acceptable ZIP filenames. */
+		return new WP_Error( 'tufte_release_zip', sprintf( __( 'The release needs a ZIP matching one of these filenames (%s).', 'tufte-projects' ), implode( ', ', $names ) ) );
 	}
 
 	$raw = tufte_projects_http_get( "https://raw.githubusercontent.com/$path/refs/tags/$tag/$filename" );

@@ -3,7 +3,7 @@ Contributors: dhanson
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.1
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,6 +40,11 @@ Save the project, check the synced values, and clear any overrides you'd like Gi
 Leave the header field blank to keep reading the version from the default branch.
 
 == Changelog ==
+
+= 0.3.0 =
+* You can filter the Projects archive by type and share a link to any of the filtered views. Each view uses the same cards and keeps screenshots at their original proportions.
+* If the repository and the plugin have different names, the download can also match the main PHP filename. For example, `cover-parallax-style.php` can use `cover-parallax-style.zip`.
+* Drafts with a GitHub release header now refresh twice a day, too.
 
 = 0.2.1 =
 * If GitHub returns a 403 or 429 from its API, Tufte Projects checks the public release page and the ZIP. If it can't verify both, your previous download stays put.

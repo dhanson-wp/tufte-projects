@@ -1,0 +1,71 @@
+.tufte-projects-archive .tufte-project-filters {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0 clamp(1rem, 3vw, 2rem);
+	margin-block-start: var(--wp--preset--spacing--50, 1.5rem);
+	border-bottom: 1px solid var(--wp--preset--color--border, currentColor);
+	font-size: 1rem;
+}
+
+.tufte-projects-archive .tufte-project-filters a {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.4em;
+	padding-block: 0.7em;
+	margin-bottom: -1px;
+	border-bottom: 2px solid transparent;
+	color: inherit;
+	line-height: 1.4;
+	text-decoration: none;
+}
+
+.tufte-projects-archive .tufte-project-filters span {
+	font: 0.72em var(--wp--preset--font-family--monospace, monospace);
+	color: var(--wp--preset--color--secondary, currentColor);
+}
+
+.tufte-projects-archive .tufte-project-filters a[aria-current],
+.tufte-projects-archive .tufte-project-filters a:hover {
+	color: var(--wp--preset--color--primary, currentColor);
+	border-bottom-color: currentColor;
+}
+
+.tufte-projects-archive .tufte-project-filters a:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}
+
+.tufte-projects-archive .tufte-project-filters + .tufte-project-query {
+	margin-block-start: var(--wp--preset--spacing--50, 1.5rem);
+}
+
+/* Keep term links above a card's stretched title link. */
+.tufte-projects-archive .tufte-project-card .tufte-project-type a {
+	position: relative;
+	z-index: 2;
+}
+
+.tufte-projects-archive .tufte-project-card .tufte-project-type a:hover {
+	text-decoration: underline;
+}
+
+/* Respect each screenshot's proportions even with a theme's banner styles. */
+.tufte-projects-archive .tufte-project-banner img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: auto;
+	object-fit: contain;
+}
+
+@media (max-width: 440px) {
+	.tufte-projects-archive .tufte-project-filters {
+		font-size: 0.92rem;
+		column-gap: 1em;
+	}
+
+	.tufte-projects-archive .tufte-project-filters span {
+		display: none;
+	}
+}

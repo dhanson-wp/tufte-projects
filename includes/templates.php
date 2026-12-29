@@ -26,12 +26,15 @@ function tufte_projects_register_templates(): void {
 	}
 
 	$templates = array(
-		'single-project'  => __( 'Single Project', 'tufte-projects' ),
-		'archive-project' => __( 'Projects Archive', 'tufte-projects' ),
+		'single-project'        => __( 'Single Project', 'tufte-projects' ),
+		'archive-project'       => __( 'Projects Archive', 'tufte-projects' ),
+		'taxonomy-project_type' => __( 'Project Type Archive', 'tufte-projects' ),
 	);
 
 	foreach ( $templates as $slug => $title ) {
-		$file = plugin_dir_path( TUFTE_PROJECTS_PLUGIN_FILE ) . 'templates/' . $slug . '.html';
+		// Both archives inherit the current query and share one card layout.
+		$layout = 'taxonomy-project_type' === $slug ? 'archive-project' : $slug;
+		$file   = plugin_dir_path( TUFTE_PROJECTS_PLUGIN_FILE ) . 'templates/' . $layout . '.html';
 		if ( ! is_readable( $file ) ) {
 			continue;
 		}
