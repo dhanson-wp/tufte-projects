@@ -28,6 +28,19 @@ const TUFTE_PROJECTS_SYNC_HOOK = 'tufte_blocks_projects_sync';
 function tufte_projects_get_cache( int $post_id ): array {
 	$cache = get_post_meta( $post_id, '_project_source_cache', true );
 	$cache = is_array( $cache ) ? $cache : array();
+	// A tagged snapshot can cover a return to the same repo's default
+	// branch until the next good sync. Never show it for a different source.
+	$header = (string) get_post_meta( $post_id, tufte_projects_meta_key( 'release_header' ), true );
+	if ( '' !== $header || isset( $cache['github']['_release_source'] ) ) {
+		$url    = (string) get_post_meta( $post_id, tufte_projects_meta_key( 'github_url' ), true );
+		$parsed = tufte_projects_parse_github_url( $url );
+		$source = $cache['github']['_release_source'] ?? '';
+		$prefix = $parsed ? implode( '/', $parsed ) . '/' : '';
+		if ( ! $parsed || ! str_starts_with( $source, $prefix ) || ( '' !== $header && $source !== $prefix . $header ) ) {
+			$cache['github'] = null;
+		}
+	}
+
 	return array(
 		'fetched_at' => isset( $cache['fetched_at'] ) ? (string) $cache['fetched_at'] : '',
 		'wporg'      => isset( $cache['wporg'] ) && is_array( $cache['wporg'] ) ? $cache['wporg'] : null,
@@ -77,11 +90,12 @@ function tufte_projects_sync( int $post_id ): array {
 
 	$slug   = (string) get_post_meta( $post_id, tufte_projects_meta_key( 'wporg_slug' ), true );
 	$github = (string) get_post_meta( $post_id, tufte_projects_meta_key( 'github_url' ), true );
+	$header = (string) get_post_meta( $post_id, tufte_projects_meta_key( 'release_header' ), true );
 
 	$wporg_result = '' === $slug ? null : tufte_projects_fetch_wporg( $slug );
 	$cache        = tufte_projects_merge_source( $cache, 'wporg', $wporg_result );
 
-	$github_result = '' === $github ? null : tufte_projects_fetch_github( $github, $cache['github'] );
+	$github_result = '' === $github ? null : tufte_projects_fetch_github( $github, $cache['github'], $header );
 	$cache         = tufte_projects_merge_source( $cache, 'github', $github_result );
 
 	foreach ( $cache['errors'] as $source => $message ) {
@@ -97,6 +111,47 @@ function tufte_projects_sync( int $post_id ): array {
 
 	return $cache;
 }
+
+/**
+ * Validate a new release source before saving it in the editor or REST API.
+ * Seed the cache with the same save, so an editor can safely clear overrides
+ * without waiting for cron. Other saves, including autosaves, stay offline.
+ *
+ * @param stdClass|WP_Error $post    Prepared project.
+ * @param WP_REST_Request   $request Project save request.
+ * @return stdClass|WP_Error
+ */
+function tufte_projects_prepare_release_source( $post, WP_REST_Request $request ) {
+	$meta       = $request->get_param( 'meta' );
+	$header_key = tufte_projects_meta_key( 'release_header' );
+	$url_key    = tufte_projects_meta_key( 'github_url' );
+	if ( is_wp_error( $post ) || ! is_array( $meta ) || str_contains( $request->get_route(), '/autosaves' )
+		|| ( ! array_key_exists( $header_key, $meta ) && ! array_key_exists( $url_key, $meta ) )
+	) {
+		return $post;
+	}
+
+	$id         = (int) ( $post->ID ?? 0 );
+	$old_header = (string) get_post_meta( $id, $header_key, true );
+	$old_url    = (string) get_post_meta( $id, $url_key, true );
+	$header     = array_key_exists( $header_key, $meta ) ? tufte_projects_sanitize_field( 'release_header', $meta[ $header_key ] ) : $old_header;
+	$url        = array_key_exists( $url_key, $meta ) ? tufte_projects_sanitize_field( 'github_url', $meta[ $url_key ] ) : $old_url;
+	if ( '' === $header || ( $header === $old_header && $url === $old_url ) ) {
+		return $post;
+	}
+
+	$result = tufte_projects_fetch_github( $url, null, $header );
+	if ( is_wp_error( $result ) ) {
+		return new WP_Error( 'tufte_release_source', $result->get_error_message(), array( 'status' => 400 ) );
+	}
+
+	$cache               = tufte_projects_merge_source( tufte_projects_get_cache( $id ), 'github', $result );
+	$cache['fetched_at'] = gmdate( 'c' );
+
+	$post->meta_input['_project_source_cache'] = $cache;
+	return $post;
+}
+add_filter( 'rest_pre_insert_project', 'tufte_projects_prepare_release_source', 10, 2 );
 
 /**
  * Sync every published project. Cron callback.

@@ -50,6 +50,9 @@
 			__nextHasNoMarginBottom: true,
 			__next40pxDefaultSize: true,
 			label: props.field.label,
+			help: props.field.key === 'release_header'
+				? __( 'Enter style.css or the main plugin filename to follow the latest release with a matching ZIP. Leave blank to follow the default branch. Manual overrides still win.', 'tufte-projects' )
+				: undefined,
 			type: props.field.type === 'url' ? 'url' : 'text',
 			value: props.meta[ props.field.metaKey ] || '',
 			onChange: function ( value ) {
@@ -84,7 +87,12 @@
 
 		var meta = metaPair[ 0 ] || {};
 		var setMeta = metaPair[ 1 ];
-		var synced = syncedState[ 0 ] || initialSynced || { resolved: {}, errors: {}, fetched_at: '' };
+		// A save can return a newly verified release. Keep a manual refresh
+		// only while the saved post it was based on is still current.
+		var refreshed = syncedState[ 0 ];
+		var synced = refreshed && refreshed.postId === postId && refreshed.saved === initialSynced
+			? refreshed.data
+			: initialSynced || { resolved: {}, errors: {}, fetched_at: '' };
 		var setSynced = syncedState[ 1 ];
 
 		var groups = byGroup( config.fields );
@@ -94,7 +102,7 @@
 			busyState[ 1 ]( true );
 			errorState[ 1 ]( '' );
 			apiFetch( { path: '/' + config.restBase + '/' + postId + '/sync', method: 'POST' } )
-				.then( function ( data ) { setSynced( data ); } )
+				.then( function ( data ) { setSynced( { postId: postId, saved: initialSynced, data: data } ); } )
 				.catch( function ( err ) { errorState[ 1 ]( ( err && err.message ) || __( 'Refresh failed.', 'tufte-projects' ) ); } )
 				.finally( function () { busyState[ 1 ]( false ); } );
 		}

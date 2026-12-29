@@ -44,6 +44,12 @@ function tufte_projects_fields(): array {
 			'group'  => 'source',
 			'manual' => true,
 		),
+		'release_header' => array(
+			'label'  => __( 'GitHub release header file', 'tufte-projects' ),
+			'type'   => 'text',
+			'group'  => 'source',
+			'manual' => true,
+		),
 		// Manual: editorial.
 		'tagline'        => array(
 			'label'  => __( 'Tagline', 'tufte-projects' ),

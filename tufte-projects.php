@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Tufte Projects
  * Description:       A Projects post type for showcasing plugins, themes, and tools, with fields synced from WordPress.org and GitHub.
- * Version:           0.1.1
+ * Version:           0.2.0
  * Requires at least: 6.7
  * Requires PHP:      7.4
  * Author:            Derek Hanson
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TUFTE_PROJECTS_VERSION', '0.1.1' );
+define( 'TUFTE_PROJECTS_VERSION', '0.2.0' );
 define( 'TUFTE_PROJECTS_PLUGIN_FILE', __FILE__ );
 
 /**
@@ -33,6 +33,7 @@ foreach ( array(
 	'header-parser',
 	'sources/wporg',
 	'sources/github',
+	'sources/tagged-release',
 	'sync',
 	'bindings',
 	'editor',
